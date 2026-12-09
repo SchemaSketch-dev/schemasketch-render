@@ -320,3 +320,68 @@ test('a partial that injects another partial is an error', () => {
   const { errors } = parseSchema(PARTIALS + 'TablePartial nested {\n  ~base\n}\nTable t {\n  ~nested\n}');
   assert.ok(errors.some((e) => /TablePartial nested/.test(e)), JSON.stringify(errors));
 });
+
+// Newer DBML syntax (dbdiagram 2025-2026): optional relationships, checks, records.
+const USERS_POSTS = 'Table users {\n  id int [pk]\n}\nTable posts {\n  id int [pk]\n  user_id int\n}\n';
+const refStr = (r) => `${r.fromTable}.${r.fromColumn}${r.type}${r.toTable}.${r.toColumn}`;
+
+test('an optional relationship (? beside the operator) resolves to the real tables', () => {
+  for (const op of ['>?', '?>', '?>?']) {
+    const { refs, errors } = parseSchema(USERS_POSTS + `Ref: posts.user_id ${op} users.id`);
+    assert.deepEqual(errors, [], op);
+    assert.deepEqual(refs.map(refStr), ['posts.user_id>users.id'], op);
+  }
+});
+
+test('an optional relationship records which side is optional', () => {
+  const [ref] = parseSchema(USERS_POSTS + 'Ref: posts.user_id >? users.id').refs;
+  assert.equal(ref.toOptional, true);
+  assert.equal(ref.fromOptional, undefined);
+  const [left] = parseSchema(USERS_POSTS + 'Ref: posts.user_id ?> users.id').refs;
+  assert.equal(left.fromOptional, true);
+});
+
+test('an inline optional ref resolves to the real table', () => {
+  const src = 'Table users {\n  id int [pk]\n}\nTable posts {\n  user_id int [ref: >? users.id]\n}';
+  const { refs } = parseSchema(src);
+  assert.deepEqual(refs.map(refStr), ['posts.user_id>users.id']);
+  assert.equal(refs[0].toOptional, true);
+});
+
+test('a column check is kept without its backticks', () => {
+  const { tables } = parseSchema('Table t {\n  qty int [not null, check: `qty >= 0`]\n}');
+  assert.equal(tables[0].columns[0].check, 'qty >= 0');
+});
+
+test('a checks block becomes table checks, not columns', () => {
+  const src = "Table t {\n  a int\n  b int\n  checks {\n    `a + b >= 0` [name: 'chk_sum']\n    `a < 100`\n  }\n}";
+  const { tables, errors } = parseSchema(src);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(cols(tables[0]), ['a:int', 'b:int']);
+  assert.deepEqual(tables[0].checks, [{ expression: 'a + b >= 0', name: 'chk_sum' }, { expression: 'a < 100', name: null }]);
+});
+
+test('a records block inside a table is skipped, not read as columns', () => {
+  const src = "Table users {\n  id int [pk]\n  name varchar\n  records {\n    1, 'Alice'\n    2, 'Bob'\n  }\n}";
+  const { tables, errors } = parseSchema(src);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(cols(tables[0]), ['id:int', 'name:varchar']);
+});
+
+test('records with a column list or settings, and an unknown sub-block, are skipped', () => {
+  const src = "Table users {\n  id int [pk]\n  records (id) [example] {\n    1\n  }\n  future_thing {\n    x { y }\n  }\n  name varchar\n}";
+  const { tables } = parseSchema(src);
+  assert.deepEqual(cols(tables[0]), ['id:int', 'name:varchar']);
+});
+
+test('top-level records, sticky notes, views and lineage leave the tables alone', () => {
+  const src = USERS_POSTS + "records users(id) {\n  1\n}\nNote reminder [color: #F4D03F] {\n  'hi'\n}\nDiagramView v {\n  Tables { users }\n}\nDep: users -> posts";
+  const { tables, errors } = parseSchema(src);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(tables.map((t) => t.name), ['users', 'posts']);
+});
+
+test('a column whose default holds braces is still a column', () => {
+  const { tables } = parseSchema("Table t {\n  data jsonb [default: '{}']\n  meta json [note: 'a {b}']\n}");
+  assert.deepEqual(cols(tables[0]), ['data:jsonb', 'meta:json']);
+});

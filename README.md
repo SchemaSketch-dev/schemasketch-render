@@ -13,6 +13,10 @@ schema) and get back SVG text: tables, columns, keys, relationship lines and tab
 groups. It's the same drawing that [SchemaSketch](https://schemasketch.dev) serves for
 shared diagrams.
 
+[![Example: SaaS app (teams, billing, projects)](https://schemasketch.dev/api/public/diagrams/LSuBn7lbBYp8pdxAW3wQfb/image.svg)](https://schemasketch.dev/view?token=LSuBn7lbBYp8pdxAW3wQfb)
+
+<sub>This diagram is live: it's a SchemaSketch share link, so it updates when the diagram is edited.</sub>
+
 No dependencies, no browser, no DOM. Needs Node 18 or newer.
 
 ```sh

@@ -3,6 +3,19 @@
 `schemasketch-render`, the SchemaSketch SVG renderer. Versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.0.7 (2026-12-09)
+
+- Newer DBML syntax no longer breaks a drawing. An optional relationship
+  (`Ref: posts.user_id >? users.id`, `?` on either side) used to keep the `?` in the
+  table name, so its line was missing; it now draws. A `checks { }` or `records { }`
+  block inside a table used to be drawn as fake columns; it is now left out.
+- Includes the 1.0.6 README change, which was never published to npm.
+
+## 1.0.6 (2026-11-24)
+
+- README shows a live example diagram, drawn by this renderer through a SchemaSketch share
+  link. No changes to the output.
+
 ## 1.0.5 (2026-11-17)
 
 - `TablePartial` support: shared columns, indexes and settings injected into tables with
